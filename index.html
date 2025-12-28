@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Rota One Piece - Kumamoto</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<style>
+html, body { height:100%; margin:0; }
+
+:root{
+  --bg:#fff; --text:#333; --sidebar:#f8f9fa;
+  --accent:#e74c3c; --hover:#eee;
+}
+
+.dark{
+  --bg:#121212; --text:#e0e0e0;
+  --sidebar:#1e1e1e; --hover:#2c2c2c;
+}
+
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:system-ui, sans-serif;
+  overflow:hidden;
+}
+
+#container{ display:flex; height:100%; }
+
+/* Sidebar */
+#sidebar{
+  width:300px;
+  background:var(--sidebar);
+  z-index:1200;
+  display:flex;
+  flex-direction:column;
+  transition:.3s;
+}
+
+#sidebar.collapsed{
+  transform:translateX(-100%);
+  position:absolute;
+}
+
+.sidebar-header{
+  padding:16px;
+  border-bottom:1px solid rgba(0,0,0,.1);
+}
+
+.controls{
+  display:flex;
+  gap:8px;
+  margin-top:10px;
+}
+
+select, button{
+  padding:10px;
+  font-size:14px;
+  border-radius:6px;
+  border:1px solid var(--accent);
+  background:transparent;
+  color:var(--accent);
+  cursor:pointer;
+}
+
+button:hover, select:hover{
+  background:var(--accent);
+  color:#fff;
+}
+
+#pointsList{
+  flex:1;
+  overflow-y:auto;
+  padding:10px;
+}
+
+.point{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:12px;
+  border-radius:8px;
+  cursor:pointer;
+}
+
+.point:hover{ background:var(--hover); }
+
+.point.active{
+  background:rgba(231,76,60,.15);
+  border-left:4px solid var(--accent);
+}
+
+.num{
+  background:var(--accent);
+  color:#fff;
+  width:26px;
+  height:26px;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:13px;
+}
+
+/* Mapa */
+#map{ flex:1; height:100%; }
+
+/* Botão menu */
+#menuBtn{
+  position:fixed;
+  top:15px;
+  left:15px;
+  z-index:1300;
+  background:var(--accent);
+  color:#fff;
+  border:none;
+  padding:12px 14px;
+  border-radius:8px;
+  font-size:18px;
+  cursor:pointer;
+}
+
+/* Marcadores */
+.marker{
+  width:28px;
+  height:28px;
+  border-radius:50%;
+  color:#fff;
+  font-size:13px;
+  font-weight:bold;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border:2px solid #fff;
+  box-shadow:0 0 6px rgba(0,0,0,.5);
+}
+
+/* Legenda */
+#legend{
+  position:fixed;
+  right:15px;
+  bottom:15px;
+  background:var(--sidebar);
+  padding:12px 14px;
+  border-radius:10px;
+  box-shadow:0 4px 12px rgba(0,0,0,.3);
+  z-index:1200;
+  font-size:13px;
+}
+
+#legend h4{
+  margin:0 0 8px 0;
+  font-size:14px;
+}
+
+.legend-item{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-bottom:6px;
+}
+
+.legend-color{
+  width:14px;
+  height:14px;
+  border-radius:50%;
+}
+
+/* Mobile */
+@media(max-width:768px){
+  #sidebar{ position:absolute; height:100%; }
+  #legend{ font-size:12px; }
+}
+</style>
+</head>
+
+<body>
+
+<button id="menuBtn">☰</button>
+
+<div id="container">
+  <div id="sidebar" class="collapsed">
+    <div class="sidebar-header">
+      <h3 id="title">🏴‍☠️ Estátuas Mugiwara</h3>
+      <div class="controls">
+        <select id="lang">
+          <option value="pt">🇧🇷 PT</option>
+          <option value="en">🇺🇸 EN</option>
+          <option value="jp">🇯🇵 JP</option>
+        </select>
+        <button id="themeBtn">🌙</button>
+      </div>
+    </div>
+    <div id="pointsList"></div>
+  </div>
+
+  <div id="map"></div>
+</div>
+
+<!-- Legenda -->
+<div id="legend">
+  <h4>Legenda</h4>
+  <div class="legend-item"><span class="legend-color" style="background:#e53935"></span>Luffy</div>
+  <div class="legend-item"><span class="legend-color" style="background:#2e7d32"></span>Zoro</div>
+  <div class="legend-item"><span class="legend-color" style="background:#fbc02d"></span>Sanji</div>
+  <div class="legend-item"><span class="legend-color" style="background:#fb8c00"></span>Nami</div>
+  <div class="legend-item"><span class="legend-color" style="background:#6d4c41"></span>Usopp</div>
+  <div class="legend-item"><span class="legend-color" style="background:#f48fb1"></span>Chopper</div>
+  <div class="legend-item"><span class="legend-color" style="background:#6a1b9a"></span>Robin</div>
+  <div class="legend-item"><span class="legend-color" style="background:#29b6f6"></span>Franky</div>
+  <div class="legend-item"><span class="legend-color" style="background:#9e9e9e"></span>Brook</div>
+  <div class="legend-item"><span class="legend-color" style="background:#0b3c5d"></span>Jinbe</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const i18n={
+ pt:{title:"🏴‍☠️ Estátuas Mugiwara",popup:"Estátua de"},
+ en:{title:"🏴‍☠️ Mugiwara Statues",popup:"Statue of"},
+ jp:{title:"🏴‍☠️ 麦わらの一味の像",popup:"像："}
+};
+
+let lang="pt", dark=false;
+
+const light=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png");
+const darkTiles=L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png");
+
+/* 🔧 Zoom movido para a direita */
+const map = L.map("map", {
+  center: [32.82,130.87],
+  zoom: 10,
+  layers: [light],
+  zoomControl: false
+});
+L.control.zoom({ position: 'topright' }).addTo(map);
+
+const points=[
+ {name:"Jinbe",coord:[32.704119,130.581337],color:"#0b3c5d"},
+ {name:"Brook",coord:[32.714009,130.805103],color:"#9e9e9e"},
+ {name:"Chopper",coord:[32.776109,130.750399],color:"#f48fb1"},
+ {name:"Luffy",coord:[32.789011,130.741303],color:"#e53935"},
+ {name:"Sanji",coord:[32.786962,130.823473],color:"#fbc02d"},
+ {name:"Nami",coord:[32.842907,130.939033],color:"#fb8c00"},
+ {name:"Zoro",coord:[32.877096,130.871161],color:"#2e7d32"},
+ {name:"Robin",coord:[32.891193,130.995804],color:"#6a1b9a"},
+ {name:"Usopp",coord:[32.937002,131.080307],color:"#6d4c41"},
+ {name:"Franky",coord:[32.819225,131.12263],color:"#29b6f6"}
+];
+
+L.polyline(points.map(p=>p.coord),{
+ color:"#e74c3c", weight:4, dashArray:"10,10"
+}).addTo(map);
+
+const markers=[];
+const list=document.getElementById("pointsList");
+
+function render(){
+ list.innerHTML="";
+ title.textContent=i18n[lang].title;
+
+ points.forEach((p,i)=>{
+  if(!markers[i]){
+    const icon=L.divIcon({
+      className:"",
+      html:`<div class="marker" style="background:${p.color}">${i+1}</div>`,
+      iconSize:[28,28],
+      iconAnchor:[14,14]
+    });
+    markers[i]=L.marker(p.coord,{icon}).addTo(map);
+  }
+
+  markers[i].bindPopup(`
+    <b>${i+1}. ${i18n[lang].popup} ${p.name}</b><br>
+    <small>(${p.coord[0]}, ${p.coord[1]})</small>
+  `);
+
+  const d=document.createElement("div");
+  d.className="point";
+  d.innerHTML=`<span class="num">${i+1}</span>${p.name}`;
+  d.onclick=()=>{
+    document.querySelectorAll(".point").forEach(e=>e.classList.remove("active"));
+    d.classList.add("active");
+    map.flyTo(p.coord,15,{duration:1.2});
+    markers[i].openPopup();
+    sidebar.classList.add("collapsed");
+  };
+  list.appendChild(d);
+ });
+}
+render();
+
+menuBtn.onclick=()=>sidebar.classList.toggle("collapsed");
+
+themeBtn.onclick=()=>{
+ dark=!dark;
+ document.body.classList.toggle("dark");
+ map.removeLayer(dark?light:darkTiles);
+ map.addLayer(dark?darkTiles:light);
+};
+
+lang.onchange=e=>{
+ lang=e.target.value;
+ render();
+};
+</script>
+
+</body>
+</html>
